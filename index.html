@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simple Calculator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f3f5f8;
+      color: #172033;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+    }
+
+    main { width: min(100%, 22rem); }
+
+    h1 {
+      margin: 0 0 1rem;
+      text-align: center;
+      font-size: 1.5rem;
+    }
+
+    .calculator {
+      padding: 1rem;
+      border: 1px solid #dce1ea;
+      border-radius: 1rem;
+      background: #fff;
+      box-shadow: 0 1rem 2.5rem #18243a18;
+    }
+
+    #display {
+      min-height: 4.5rem;
+      margin-bottom: 0.75rem;
+      padding: 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      overflow: hidden;
+      border-radius: 0.65rem;
+      background: #f3f5f8;
+      font-size: 2rem;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.55rem;
+    }
+
+    button {
+      min-height: 3.5rem;
+      border: 0;
+      border-radius: 0.65rem;
+      background: #e9edf4;
+      color: inherit;
+      font: inherit;
+      font-size: 1.15rem;
+      cursor: pointer;
+    }
+
+    button:hover { filter: brightness(0.96); }
+    button:focus-visible { outline: 3px solid #5578ed; outline-offset: 2px; }
+    button.utility { background: #dce5ff; }
+    button.operator { background: #e5eaff; color: #234ac3; }
+    button.equals { background: #315fe8; color: #fff; }
+    button.zero { grid-column: span 2; }
+
+    .hint {
+      margin: 0.8rem 0 0;
+      color: #596579;
+      font-size: 0.85rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Simple Calculator</h1>
+    <section class="calculator" aria-label="Calculator">
+      <output id="display" aria-live="polite" aria-atomic="true">0</output>
+      <div class="keys">
+        <button class="utility" data-action="clear" aria-label="Clear">AC</button>
+        <button class="utility" data-action="backspace" aria-label="Backspace">⌫</button>
+        <button class="operator" data-operator="/" aria-label="Divide">÷</button>
+        <button class="operator" data-operator="*" aria-label="Multiply">×</button>
+
+        <button data-digit="7">7</button>
+        <button data-digit="8">8</button>
+        <button data-digit="9">9</button>
+        <button class="operator" data-operator="-" aria-label="Subtract">−</button>
+
+        <button data-digit="4">4</button>
+        <button data-digit="5">5</button>
+        <button data-digit="6">6</button>
+        <button class="operator" data-operator="+" aria-label="Add">+</button>
+
+        <button data-digit="1">1</button>
+        <button data-digit="2">2</button>
+        <button data-digit="3">3</button>
+        <button class="equals" data-action="equals">=</button>
+
+        <button class="zero" data-digit="0">0</button>
+        <button data-action="decimal" aria-label="Decimal point">.</button>
+      </div>
+    </section>
+    <p class="hint">Use your keyboard, too: numbers, + − × ÷, Enter, and Backspace.</p>
+  </main>
+
+  <script>
+    const display = document.querySelector("#display");
+    let displayValue = "0";
+    let storedValue = null;
+    let pendingOperator = null;
+    let waitingForOperand = false;
+
+    function updateDisplay() {
+      display.textContent = displayValue;
+    }
+
+    function enterDigit(digit) {
+      if (waitingForOperand || displayValue === "Error") {
+        displayValue = digit;
+        waitingForOperand = false;
+      } else {
+        displayValue = displayValue === "0" ? digit : displayValue + digit;
+      }
+      updateDisplay();
+    }
+
+    function enterDecimal() {
+      if (waitingForOperand || displayValue === "Error") {
+        displayValue = "0.";
+        waitingForOperand = false;
+      } else if (!displayValue.includes(".")) {
+        displayValue += ".";
+      }
+      updateDisplay();
+    }
+
+    function calculate(left, right, operator) {
+      switch (operator) {
+        case "+": return left + right;
+        case "-": return left - right;
+        case "*": return left * right;
+        case "/": return right === 0 ? null : left / right;
+        default: return right;
+      }
+    }
+
+    function formatResult(value) {
+      if (value === null || !Number.isFinite(value)) return "Error";
+      return String(Number(value.toPrecision(12)));
+    }
+
+    function chooseOperator(operator) {
+      const currentValue = Number(displayValue);
+      if (displayValue === "Error") clear();
+      if (pendingOperator && !waitingForOperand) {
+        const result = calculate(storedValue, currentValue, pendingOperator);
+        displayValue = formatResult(result);
+        updateDisplay();
+        if (displayValue === "Error") {
+          storedValue = null;
+          pendingOperator = null;
+          waitingForOperand = true;
+          return;
+        }
+        storedValue = Number(displayValue);
+      } else {
+        storedValue = currentValue;
+      }
+      pendingOperator = operator;
+      waitingForOperand = true;
+    }
+
+    function equals() {
+      if (!pendingOperator || waitingForOperand || displayValue === "Error") return;
+      displayValue = formatResult(calculate(storedValue, Number(displayValue), pendingOperator));
+      storedValue = null;
+      pendingOperator = null;
+      waitingForOperand = true;
+      updateDisplay();
+    }
+
+    function clear() {
+      displayValue = "0";
+      storedValue = null;
+      pendingOperator = null;
+      waitingForOperand = false;
+      updateDisplay();
+    }
+
+    function backspace() {
+      if (waitingForOperand || displayValue === "Error") return;
+      displayValue = displayValue.length > 1 ? displayValue.slice(0, -1) : "0";
+      if (displayValue === "-") displayValue = "0";
+      updateDisplay();
+    }
+
+    document.querySelector(".keys").addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.dataset.digit !== undefined) enterDigit(button.dataset.digit);
+      else if (button.dataset.operator) chooseOperator(button.dataset.operator);
+      else if (button.dataset.action === "decimal") enterDecimal();
+      else if (button.dataset.action === "equals") equals();
+      else if (button.dataset.action === "clear") clear();
+      else if (button.dataset.action === "backspace") backspace();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (/^[0-9]$/.test(event.key)) enterDigit(event.key);
+      else if (event.key === ".") enterDecimal();
+      else if (["+", "-", "*", "/"].includes(event.key)) chooseOperator(event.key);
+      else if (event.key === "Enter" || event.key === "=") equals();
+      else if (event.key === "Backspace") backspace();
+      else if (event.key === "Escape") clear();
+      else return;
+      event.preventDefault();
+    });
+  </script>
+</body>
+</html>
